@@ -4,5 +4,5 @@
 * [More ROS](More-ROS)
 * [Python](Python)
 * [C++](C++)
-* [ROS Capstone](ROS-Capstone)
+* [Pathfinder Capstone](Pathfinder-Capstone)
 * [Conclusion](Conclusion)
