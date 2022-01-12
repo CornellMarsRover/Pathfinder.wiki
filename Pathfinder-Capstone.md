@@ -365,8 +365,8 @@ class:
 
 ```python
 def callback(self, goal):
-    feedback = turtle_scripter.msg.MoveTurtleFeedback()
-    result = turtle_scripter.msg.MoveTurtleResult()
+    feedback = turtle_scripting.msg.MoveTurtleFeedback()
+    result = turtle_scripting.msg.MoveTurtleResult()
     script_path = goal.script_path
     # TODO: ...
 ```
