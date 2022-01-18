@@ -723,15 +723,15 @@ As you can see by the aptly placed checkmark, we just connected the Runner to th
 Open up your parser node (`parser.py`). We need to create a Publisher to send messages on the `command` topic that we subscribed to inside the runner node. Add the following line to the **TOP** of the `__init__` function of your action server class:
 
 ```
-self.pub = rospy.Publisher("command", turtle_scripter.msg.Command, queue_size=10)
+self.pub = rospy.Publisher("command", turtle_scripting.msg.Command, queue_size=10)
 ```
 
 This is analogous to the publisher you wrote for the runner node! Notice also that it's basically the counterpart to the subscriber you wrote inside `runner.cc`, because this is the mechanism that will actually send messages to that subscriber.
 
-Now, within your action callback, **for each of the instructions**, you need to construct a `turtle_scripter.msg.Command` and then send it using the publisher. The exact way that you do this is dependent on how you implemented the instruction parser in the first place, but you'll end up setting up the values inside the message and publishing it like this:
+Now, within your action callback, **for each of the instructions**, you need to construct a `turtle_scripting.msg.Command` and then send it using the publisher. The exact way that you do this is dependent on how you implemented the instruction parser in the first place, but you'll end up setting up the values inside the message and publishing it like this:
 
 ```python
-cmd = turtle_scripter.msg.Command()
+cmd = turtle_scripting.msg.Command()
 cmd.pos_x = # pos_x from instruction
 cmd.pos_y = # pos_y from instruction
 cmd.rot_x = # rot_x from instruction
