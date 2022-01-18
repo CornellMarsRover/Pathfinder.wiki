@@ -451,8 +451,318 @@ finish the parser once we finish the runner.
 > **Fun fact:** Despite the name of this node, turtles cannot run. They're actually
 > well-known for being really slow.
 
-TODO: Finish
+This is what your `turtle_scripting` node currently looks like:
+[[https://github.com/CornellMarsRover/Pathfinder/blob/main/assets/runner_one.png]]
+
+So far, the **caller** (the person operating the robot) is able to send a goal containing a path to the script file they want your parser node to read. You coded your parser node to read these instructions into some sort of internal data structure, probably a list of dictionaries (although, you could have used anything). Now, we need to work on the right-hand side of that graph: sending these instructions to the runner node and, eventually, to the turtle itself. 
+
+### Creating the Runner Node
+
+We're going to write the runner node in C++. Why? No reason in particular; we totally could write the runner node in Python. But, as this is a training project, it's important that you get exposure to both the [ROSPy](http://wiki.ros.org/rospy) (Python node) and [ROSCpp](http://wiki.ros.org/roscpp) (C++ node) interfaces. 
+
+One of the first things you notice when working with C++ for the first time is the separation of Header and Source files. Unlike in Python, where all the code for a particular class is contained in a single file (like your `parser.py` file), in C++, it's common to separate your class and function definitions and your function implementations into two files. This is done because of the way importing files works in C++: using the `#include` directive effectively copy-pastes whatever you include into the same file. It would be really bad for code reuse if we were just re-importing entire blocks of the same code every single time we wanted to import a library right? So instead, we keep all of the code that's relevant to code reuse in one file, called a header file, and put its implementation in another file, called a source file. 
+
+#### Creating the Command Message File
+
+Before we start writing our C++ code, let's create the **message file** that declares the payload of messages sent along the `command` topic that the parser will use to talk to the runner. Recall that these messages will contain a single instruction that our runner has to execute. So, it stands to reason that our message file will contain all the data that is contained in a single instruction.
+
+Go ahead and create a folder called `msg` inside the `turtle_scripting` folder. Within that folder, create a file called `Command.msg` and write the following:
+
+```
+float64 pos_x
+float64 pos_y
+float64 rot_x
+float64 rot_y
+float64 interval
+```
+
+Notice that we declared these all to be `float64` types. These are the same as the `double` type in C++, which we're using instead of `int` because we want to be able to send decimal values. 
+
+Once you're done, save that file and open up `turtle_scripting/CMakeLists.txt`. On line 53, you'll see a block that starts with `add_message_files(`. Delete that block and write the following:
+
+```
+add_message_files(
+  FILES
+  Command.msg
+)
+```
+
+This will tell the compiler that we want it to recognize this `Command.msg` file we created so that we can reference it within our code. 
+
+In order to instruct the compiler to tell our code about these messages, we need to uncomment **both** lines 132 and 147. These lines begin with `add_dependencies(...`. Also, make sure that the block that starts on line 150 and ends on 152, which starts with `target_link_libraries(...`, is uncommented as well. 
+
+And actually, while we're here, let's also make sure we include the header file that we're going to write next. Go to line 120 and uncomment the line that says "include" so that it looks like this:
+
+```
+include_directories(
+  include
+  ${catkin_INCLUDE_DIRS}
+)
+```
+
+This tells the compiler to look inside the `include` folder for any header files.
+
+Now we can run the build script:
+
+```
+python3 scripts/pathfinder.py
+bash /Pathfinder/build.sh
+```
+
+Once it succeeds, you can move on.
+
+#### The Header File
+
+Let's go ahead and create that header file now. In `robot/src/turtle_scripting/include/turtle_scripting`, which should have been created automatically, go ahead and create a file called `runner.h`. Again, this file will only contain the class and function definitions, or signatures, and they will have no bodies. You'll see what this means in a moment. For now, go ahead and write the following in the file you just created:
+
+```cpp
+#include "ros/ros.h"
+#include "turtle_scripting/Command.h"
+
+class Runner {
+
+public:
+
+    void init(int argc, char **argv);
+
+private:
+
+    ros::Subscriber command_sub_;
+    ros::Publisher turtle_pub_;
+
+    void commandCallback(const turtle_scripting::Command& msg);
+
+};
+
+```
+
+Let's break this down. First, we import the ROS header, which contains all of the ROS C++ functions that let us turn this class into a node. This is analogous to when we imported `rospy` inside the parser node. Next, we declare a **class** called `Runner`. A class is sort of an extended data structure where we can keep variables as well as functions as members. What this means is that we can bundle related functionality into the same programming construct, which makes things a lot more organized and easier to reason about. This class will contain all of the functions as well as variables for the Runner node. 
+
+Now, notice that within this class, we have two sections: a `public` section and a `private` section. These are called *visibility modifiers*, and they determine who gets to see which members of this class. Functions and variables that are marked **public** are visible to all users of this class. That is, if someone makes an instance of the `Runner` class, they can access everything that's marked `public`. However, they cannot see or access anything that's marked `private`; only members of the `Runner` class can see those. This is useful particularly when working on codebases that a lot of people use, where you want parts of your implementation to remain private from the client/caller's perspective; you might not want people using your code to be able to alter some internal counting variable, or something along those lines. 
+
+We declared a public function called `init` which takes two arguments, and a private function called `commandCallback` which takes one argument. The arguments to the `init` function are the stuff that the program hands us when it starts up; ROS uses this, but we don't have to worry about it (you can Google it if you are interested, though). The argument to `commandCallback` is the contents of the data that we receive once the parser sends the runner a message. Notice that these functions don't have bodies, they just end with a semicolon. This is what I was talking about when I referenced function "definitions" or "signatures." These function declarations tell us just enough about a function to be able to import and use it - its name, its arguments, and its return type - but gives no information on the implementation. In fact, the implementation of functions is totally irrelevant to the people calling the function. All they care about is the input they give to the function, and the output they receive for the function. Do you see why separating things between headers and source files is feasible now?
+
+We also declared one private variable. Class-level variables are also called **fields**. We declared a ROS Subscriber called `command_sub_`. We're going to use this to subscribe to a topic called `/runner/command`. The parser will send instructions one at a time on this topic, and the Runner node will execute them. It'll look something like this:
+
+[[https://github.com/CornellMarsRover/Pathfinder/blob/main/assets/runner_two.png]]
+
+#### Creating the Source File
+
+Now, we have to create the source file! Go ahead and create a file called `runner.cc` inside the folder `turtle_scripting/src`. Inside here, we're going to write the following:
+
+```cpp
+#include "ros/ros.h"
+#include "turtle_scripting/runner.h"
+#include "turtle_scripting/Command.h"
+#include "geometry_msgs/Twist.h"
+
+void Runner::init(int argc, char **argv) {
+    
+}
+
+void commandCallback(const turtle_scripting::Command& msg) {
+
+}
+```
+
+What we've done here is imported the ROS headers (as usual, you'll have to do this in almost every C++ node file) as well as our `runner.h` file that we just wrote as well as the C++ embedding of the `Command.msg` file that we created. Huh!? But we didn't create a `Command.h` file ourselves! Well, this file was generated automatically for us when we added it to `CMakeLists.txt` and ran the build script. Isn't that nice? We also import the `Twist` message embedding because we need this to talk to the turtle. 
+
+The rest of the file is the empty bodies of the functions we declared in the header file. We do not have to re-declare any variable or class declarations in the source file. All we have to do is implement the bodies for the functions we declared. Notice that we reference these functions by prepending `Runner::` (the name of the class) to their names. That way, the compiler knows to link this function body with that function definition, and it will then use this code every time we use the `init` or `makeHandler` functions of the `Runner` class. It's alright if this is a little confusing. Reach out on Slack if you have any outstanding questions.
+
+Now that we have all the files set up, let's march onwards to implement the functionality of the runner node.
+
+### Writing the Runner logic
+
+I'm going to show you this diagram again so that we can re-align our bearings:
+
+[[https://github.com/CornellMarsRover/Pathfinder/blob/main/assets/runner_two.png]]
+
+As you can see on the right-hand side, we need to subscribe to the `/runner/command` topic and, when we receive messages, we need to massage it into a `Twist` that we can send on to the turtle simulator via the `/turtle1/cmd_vel` topic. 
+
+Let's start by initializing our node. Add the following code to the `init` function in `runner.cc`:
+
+```cpp
+ros::init(argc, argv, "runner");
+ros::NodeHandle n;
+
+// We'll write our future code here...
+
+ros::spin();
+```
+
+We told ROS to initialize a node called "runner" for us, and then constructed a `ros::NodeHandle` that we can use to perform operations that are attached to this node, like subscribing to and publishing to topics. Note that simply declaring this variable actually constructed the NodeHandle for us; C++ is #builtDifferent. The last line there just tells the program not to immediately terminate, we want to keep it running so that we can listen for commands.
+
+Now, let's create our subscriber, that listens to the `/command` topic and passes the message onto our callback. Make sure you write this code before the `ros::spin()` line. 
+
+```cpp
+command_sub_ = n.subscribe("command", 1000, commandCallback, this);
+```
+
+What we did here is called the `subscribe` function of our `NodeHandle`, which tells ROS to subscribe our runner node to a topic called `command`. The second argument here, `1000`, just caps the size of the buffer for this subscriber at 1,000, which means that if we get 1,000 messages that haven't been processed yet, we just throw away any additional messages until we process enough to get the total back under the limit. Don't worry about this too much, we usually just set it at 1,000 and leave it. The last two arguments are telling ROS where to find the callback function, which in this case is the `commandCallback` function of the `Runner` class.
+
+Before we actually implement the `commandCallback`, let's also instantiate the publisher that we can send turtle positions to! Add this to your `init` function, again above the `ros::spin()` line.
+
+```cpp
+turtle_pub_ = n.advertise<geometry_msgs::Twist>("/turtle1/cmd_vel", 1000);
+```
+
+Now we can go ahead and implement the callback.
+
+### Implementing the callback
+
+As we discussed before, we need to massage our Command data, which looks like this:
+
+```
+float64 pos_x
+float64 pos_y
+float64 rot_x
+float64 rot_y
+float64 interval
+```
+
+Into a Twist, which looks like this:
+
+```
+Vector3 linear
+Vector3 angular
+```
+
+Hang on a second! We need to give the turtle a linear velocity and an angular (rotational) velocity to target, but we are only being given positions and orientations. This means that we have to compute velocities within the runner. Recall from your physics class that we can calculate velocities using the following simple formula:
+
+```math
+Δv = Δx/Δt
+```
+
+We know the target position of the turtle in each component and the amount of time we want these changes to take, so the only thing we need is the current position of the turtle. Let's keep track of this ourselves. Open up the `runner.h` file and add the following four class variable members (fields) to the private section:
+
+```cpp
+double current_pos_x_;
+double current_pos_y_;
+double current_rot_x_;
+double current_rot_y_;
+```
+
+Now, we have a place to store the current position of the turtle. Note that, in C++, primitives like `double` are set to 0 by default.
+
+Next, open up `runner.cc` and write the following inside the `commandCallback` function.
+
+```cpp
+void Runner::commandCallback(const turtle_scripting::Command& msg) {
+    // Create an instance of a Twist message, which we'll populate later.
+    geometry_msgs::Twist twist;
+    
+    // Compute linear and angular velocities.
+    // Δv = Δx/Δt
+    double lin_vel_x = (msg.pos_x - current_pos_x_) / msg.interval;
+    double lin_vel_y = (msg.pos_y - current_pos_y_) / msg.interval;
+    double ang_vel_x = (msg.rot_x - current_rot_x_) / msg.interval;
+    double ang_vel_y = (msg.rot_y - current_rot_y_) / msg.interval;
+
+    // Populate the Twist message values.
+    twist.linear.x = lin_vel_x;
+    twist.linear.y = lin_vel_y;
+    twist.angular.z = ang_vel_x;
+
+    // Send it to the turtle.
+    turtle_pub_.publish(twist);
+
+    // IMPORTANT: wait for the entire interval (in seconds) before
+    // taking another command, to make sure the turtle arrives at its
+    // destination before we give it a new velocity.
+    ros::Duration(msg.interval).sleep();
+
+    // Update the current position now that we've arrived.
+    current_pos_x_ = msg.pos_x;
+    current_pos_y_ = msg.pos_y;
+    current_rot_x_ = msg.rot_x;
+    current_rot_y_ = msg.rot_y;
+}
+```
+
+This is the crux of the project. We compute velocities based on the current and target position, populate the Twist message with these values, and use the `turtle_pub_` publisher to send it on to the turtle. We then tell the code to wait for the entire interval so that the turtle has a chance to arrive at its destination (think: what would happen if we didn't do this?). Lastly, we update the current position and rotation values to the new values.
+
+It's important to appreciate how we used a physical fact about the world - the definition of velocity - to inform the implementation of our code. Although this was a basic example, we'll do this very often when working on the rover. Such is the nature of robotics programming: writing code for the physical world. 
+
+### Executing this Node
+
+We're very close to being done with this node. Before we can move on, though, we need to make this node executable so that it can run as a standalone program. At the very end of your `runner.cc` file, append the following:
+
+```cpp
+int main(int argc, char **argv) {
+    Runner runner;
+    runner.init(argc, argv);
+}
+```
+
+This is the **main function** of your node; ROS will call it when it starts up your node. Recall that nodes are really just standalone programs that talk to each other. Just like you have a main function in a Python node, you also have a main function in your C++ node.
+
+We need to add this `runner.cc` file to our `CMakeLists.txt`. Open it up and head to line 125. Uncomment the `add_library block and make it point to `runner.cc`. It should look like this:
+
+```
+add_library(${PROJECT_NAME}
+  src/${PROJECT_NAME}/runner.cc
+)
+```
+
+We also need to tell the compiler that this file is an executable (since it's a node with a main function), so head down to line 137 and uncomment the "add_executable" line. Update it so it points to `runner.cc`:
+
+```
+add_executable(${PROJECT_NAME}_node src/runner.cc)
+```
+
+Run the build script (`bash build.sh` in a Pathfinder shell). If it succeeds, you're good to go. If not, check the bottom of the page for some common pitfalls.
 
 ## 4. Tying it all together
 
-TODO: Finish
+Now, we can finally tie everything together. Things are going to take shape pretty fast in this section, so buckle up! This is what our package looks like right now:
+
+[[https://github.com/CornellMarsRover/Pathfinder/blob/main/assets/runner_five.png]]
+
+As you can see by the aptly placed checkmark, we just connected the Runner to the Turtle Simulator! Now, we need to connect the Parser to the Runner. 
+
+Open up your parser node (`parser.py`). We need to create a Publisher to send messages on the `command` topic that we subscribed to inside the runner node. Add the following line to the **TOP** of the `__init__` function of your action server class:
+
+```
+self.pub = rospy.Publisher("command", turtle_scripter.msg.Command, queue_size=10)
+```
+
+This is analogous to the publisher you wrote for the runner node! Notice also that it's basically the counterpart to the subscriber you wrote inside `runner.cc`, because this is the mechanism that will actually send messages to that subscriber.
+
+Now, within your action callback, **for each of the instructions**, you need to construct a `turtle_scripter.msg.Command` and then send it using the publisher. The exact way that you do this is dependent on how you implemented the instruction parser in the first place, but you'll end up setting up the values inside the message and publishing it like this:
+
+```python
+cmd = turtle_scripter.msg.Command()
+cmd.pos_x = # pos_x from instruction
+cmd.pos_y = # pos_y from instruction
+cmd.rot_x = # rot_x from instruction
+cmd.rot_y = # rot_y from instruction
+cmd.interval = # interval from instruction
+
+self.pub.publish(cmd)
+```
+
+At this point, we've finally bridged the parser and runner! Yay!!! This is what it looks like now:
+
+[[https://github.com/CornellMarsRover/Pathfinder/blob/main/assets/runner_four.png]]
+
+We have one more thing to do: send the feedback and results back to the Caller! This is thankfully a pretty easy step. Append the following to the end of your loop, right after you publish the command:
+
+```python
+feedback.step = step_count
+feedback.position = [cmd.pos_x, cmd.pos_y, cmd.rot_x, cmd.rot_y]
+self.action_server.publish_feedback(feedback)
+step_count += 1
+```
+
+That's it! You will need to make sure to instantiate a stepper variable, called `step_count` (or whatever you choose, as long as you update it in the code above) outside of your loop so that you can keep track of the step for the feedback message. 
+
+Lastly, at the end of your callback function, outside of any loops, you will need to send the result message:
+
+```python
+result.success = True 
+self.action_server.set_succeeded(result)
+```
+
+And, we're done! Set up a Zoom with Fynn (or whoever's in charge at this point) to go over it and try running it!
+
+
