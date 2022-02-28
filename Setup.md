@@ -1,465 +1,120 @@
-To start you off, we've created a starter repository that gets much of the 
-tedious set-up stuff out of the way. The starter code handles Docker 
-configuration, some initial scripts, and other boilerplate.
+To start off, you'll first have to set up the Pathfinder project in your workspace. Before you begin, you will need to have an account set up on the Avocado server. This should have been provided to you when you joined the team, but if you haven't received your credentials yet, go bug somebody on Slack!
 
-The first step is to clone the Pathfinder repository. Open up a Command Prompt 
-or Terminal window, and type the following two commands (each line is its own
-command; you'll press Enter after each):
+## Introduction to 🥑Avocado
 
-```shell
-cd ~/Desktop
-git clone ...
+In this section, you'll become familiar with the remote development environment that we use on Rover. You'll probably be doing most of your work on this machine during your time on the team, so you'll need to become familiar with the steps to get connected!
+
+### What is Avocado?
+
+Avocado is nothing more than the small rectangular computer tower that humbly sits atop the CS bench in our ELL space. Everybody on the CS subteam has their own account on this device with administrator access, which you can access remotely from anywhere in the world. Its primary job is to let you work on rover stuff without having to set the entire environment up on your own hard drive, which can take up a **metric butt ton** of space and is marred by cross-platform compatibility issues (indeed, in the dark days before the introduction of Avocado, our unfortunate Windows-using comrades couldn't do anything without running a slow, resource-intensive virtual machine). 
+
+You should never try to log into your account on the actual physical machine; rather, we use our Avocado accounts by connecting via SSH. SSH stands for Secure Shell, and it's a network protocol that lets two devices connect to each other and share data. Its most basic and common use case is to open up a shell (a terminal session) over the network, which grants you full access to use the computer remotely. Don't worry, though; you won't have to rely solely on a command line shell to use Avocado! We'll talk about how to actually use Avocado throughout this guide. If you want to learn more about SSH, [this resource](https://www.ssh.com/academy/ssh/protocol) gives a good overview.
+
+### Accessing Avocado
+
+You will need your personal device with an Internet connection. You do not have to be connected to Cornell's WiFi network to use Avocado.
+
+#### Step 1: Connecting to CU VPN
+
+In order to connect to Avocado, you need to connect to Cornell University’s VPN. You need to do this even if you’re connected to Cornell’s network. Visit IT@Cornell’s official CU VPN page: [it.cornell.edu/cuvpn](https://it.cornell.edu/cuvpn). Follow the instructions under “Install CU VPN” and “Connect to CU VPN.” 
+
+> **Important:** You must connect to the VPN each time you want to use Avocado!
+
+#### Step 2: Connecting to Avocado via SSH
+
+All major operating systems come with SSH out of the box, but you will need to do a quick configuration step to save Avocado in its settings since you'll be accessing it often. 
+
+Open up the SSH configuration file on your computer. If it doesn't exist yet, you can just create it. For **Windows** users, this will be located at `C:\Users\[your username]\.ssh\config`. For **macOS** and **Linux** users, it'll be located at `~/.ssh/config` (`~` represents your user's home directory). If the `.ssh` folder doesn't exist yet, you should create it, but make sure you include the leading dot (.) or it will not work!
+
+Next, type the following few lines into the file. Change `[your username]` to your username on Avocado (this is usually your first name, all lowercase).
+
+```
+Host avocado
+   HostName cmr.mae.cornell.edu
+   User [your username]
 ```
 
-> We're assuming you have already set up Git on your computer with your personal
-> account. If that's not the case, reach out to someone on Slack, and they'll be
-> happy to help you out!
+Save the file. Now, you can open up a Terminal session and type `ssh avocado` to connect. If all goes well, you'll be greeted by a big green banner that screams "AVOCADO."
 
-If that succeeded, you'll have a folder called "Pathfinder" on your Desktop with all the starter code inside. We use [Docker](https://www.docker.com/resources/what-container) 
-to make sure our development environment is identical everywhere: every member's
-laptop, the team laptop, and the rover itself. The same is true for the 
-Pathfinder project. If you look inside the `docker` folder, you'll find a file 
-called "Dockerfile," which contains a series of instructions that tell Docker 
-how to build a virtual environment that contains all of the project's 
-dependencies. More specifically, it creates an Ubuntu 18.04 virtual environment 
-that has ROS (Robot Operating System) installed. We use this same environment 
-for the rover controls software codebase. Could you imagine having to install 
-Ubuntu on your computer, and then install all of the ROS packages on it 
-manually? With Docker, we can just pull down an *image* that was built using 
-these instructions, and then run our code on top of it.
+#### Step 3: Setting up X Forwarding
 
-> Don't worry too much if you're not familiar with ROS. We'll talk about it a 
-> lot more in the next part of the project.
+Avocado allows you to remotely view graphical programs, not too different from Zoom's remote control screen share feature (but way more pleasant to use #shotsfired @zoom). This is called X Forwarding, and it communicates via SSH. When you open a graphical program on Avocado, it'll pop up on your computer's screen, as if it were running on your device!
 
-A reasonable first goal for our project is to get the Docker *container* running
-on your computer. The setup will vary based on your computer's operating system,
-but the end result will be identical regardless. The power of Docker! Follow the
-instructions below for your OS.
+> **A note for the pedantic:** Alright, *technically* we're using a variation of the X Forwarding protocol called Xpra, which has support for some fun graphics acceleration stuff that lets us run robotic simulation software. Same gist though.
 
-## Linux
+First, you need to install the Xpra client. This is the software that runs on your computer that shares the graphical programs to your desktop. Follow the setup instructions for your operating system at [this link](https://github.com/Xpra-org/xpra/wiki/Download). It supports Windows, macOS (both Intel and M1), and Linux. If the latest release gives you trouble on macOS, try one of the macOS betas at the link on the same page.
 
-This guide will assume you're using `apt` as your package manager.
+Once that's installed, you'll see something like this:
 
-The first thing we need to do is install a couple packages that we'll need for
-the rest of the setup. Go ahead and run the following command in a Terminal
-(you may be prompted to enter your password):
+![Xpra welcome screen](assets/setup-xpra.png)
 
-```shell
-sudo apt-get install apt-transport-https ca-certificates curl gnupg lsb-release python3 python3-pip
+Click **Connect**. You'll see a pop-up box that you must fill in to let Xpra know which computer you want to remotely connect to. Again, you must be connected to the CUVPN to do this. Make it look like the following image. In particular, change the **Mode** to SSH (people often forget this step), enter your Avocado username as the username, enter "cmr.mae.cornell.edu" as the host, leave the port number as 22, and for the last field on that line, you must input your X server port number (shown as "TODO" in the example image). To find this, open an Avocado shell in your terminal (`ssh avocado`), log in, and run `echo $DISPLAY`. It will spit out a number; put it in that field!
+
+![Xpra welcome screen](assets/setup-xpra-connect.png)
+
+If the connection fails, you may need to start up the X server on your account. Go back to your Avocado shell terminal and type `startx` to start up the X server. Try connecting again, and you should be good to go! 
+
+To test your connection, go to your Avocado shell terminal and type `xeyes`. If all is well, a pair of eyes will pop up on your screen.
+
+## Setting up Git
+
+In this section, you'll set up Git on your Avocado workspace and use it to clone your own copy of the Pathfinder project to put your code in. 
+
+### Introduction to Git
+
+Git is a version control system that makes it easy for many people to work on a project, collaborate on changes, and make sure those changes don't conflict with those of others. It's an incredibly important tool for all software engineers and computer scientists, and you'll definitely encounter it during your time at Cornell (most likely in CS 211x/3110). If you're not familiar with it yet, that's OK! I recommend skimming [this guide from freeCodeCamp](https://www.freecodecamp.org/news/what-is-git-and-how-to-use-it-c341b049ae61/) to get the rundown before proceeding.
+
+### Configuring Git
+
+The first thing you must do is create an SSH key that you can use to authenticate with GitHub. This takes the place of a traditional username and password, and is GitHub's required method for authenticating so that you can access repositories under your account. Within your **Avocado terminal session**, run the command `ssh-keygen`. Leave everything default and enter a password that you will remember. Once it's done, type `cat ~/.ssh/id_rsa.pub`. This will print the contents of your *public key* to the terminal, which is the copy of the key you can give to GitHub so that it can authenticate your requests. Copy the entire block, from "ssh-rsa" all the way down to the end. Now, open a web browser and go to [github.com/settings/keys](https://github.com/settings/keys). Click "New SSH Key," name it whatever you want, and paste in that public key you copied. Hit "Add" and you're all set. 
+
+Now, you need to tell the Git tool the name of your account and your email address so that it can correctly attribute your contributions to you. Inside the **Avocado terminal session**, type the following two commands (each line is its own command):
+
+```
+git config --global user.name "Your Name"
+git config --global user.email "Your GitHub Account Email"
 ```
 
-Most importantly, we have installed Python 3, which we'll use to run project 
-scripts, and curl, which we're going to use in the next step.
+You've now set up Git! 
 
-Let's also install the Docker SDK for Python, which we're going to use later.
+## Setting up the Pathfinder Project
 
-```shell
-pip3 install docker
+The Pathfinder project repository comes with some starter code that configures all of the boilerplate for you so that you can dive right into the individual modules. However, you need to *clone* (Git lingo for "download") the repository to your Avocado workspace first. Inside the **Avocado terminal session**, run the following command:
+
+```
+git clone git@github.com/CornellMarsRover/Pathfinder.git
 ```
 
-Next, we need to install Docker. The process of installing Docker on Linux 
-involves running a couple commands. For more explanation about what each of
-these do, you're welcome to check out the [Docker installation instructions](https://docs.docker.com/engine/install/ubuntu/).
+Once that's done, if you type the command `ls`, you will see that a folder called "Pathfinder" has been created in your Avocado workspace, and if you change directories into it (`cd Pathfinder`) and run `ls` again, you will see all the files ready for you!
 
-First, let's make sure we remove any existing old traces of Docker from your 
-machine. It might say that some of these packages weren't found; that's OK.
+## Setting Up the Rover CS Development Environment
 
-```shell
-sudo apt-get remove docker docker-engine docker.io containerd runc
-```
+In order to make a bunch of development tasks easier, the CS subteam has preconfigured a development environment that enables things like inline error and warning highlighting, documentation editing tools, and preconfigured automatic code formatting. You will use this development environment for the Pathfinder project, as well as afterwards when you work on the rover codebase itself. 
 
-Now, let's download and run the Docker installation script:
+### Installing Visual Studio Code
 
-```shell
-curl -fsSL https://get.docker.com -o get-docker.sh
-sudo sh get-docker.sh
-```
+Our officially supported editor, in which this development environment is preconfigured, is Visual Studio Code. It's one of the most popular code editors and is wildly popular in industry, and it's also rather easy to use. Download it from the [official download link](https://code.visualstudio.com/download). Once it's installed, open it up and proceed to the next step.
 
-And lastly, add your user to the docker group so that you can run docker commands
-without being a root user:
+### Setting up Remote SSH
 
-```shell
-sudo groupadd docker
-sudo usermod -aG docker $USER
-newgrp docker
-```
+One of the really nice things about VS Code is that it has great support for running the editor over an SSH connection. This means that you can edit your Pathfinder workspace from VS Code, as if it were running locally on your computer. 
 
-> You might feel inclined to replace `$USER` with your username; you don't 
-> have to do that. It's a variable!
+In VS Code, open up the Extensions panel (it looks like a stack of blocks on the leftmost sidebar) and search for "Remote SSH." Click on it and then click Install. It will look like this:
 
-When that's done, try running the following commands as a sanity check:
+![install remote SSH](assets/setup-remote-ssh.png)
 
-```shell
-docker --version
-python3 --version
-```
+Once it's installed, you will see a new blue icon with two arrows facing each other in the bottom-leftmost corner of the window. Click it, and you will see a menu in the top-center of the screen that has a few options to pick from. Click "Connect to Host" and then select "avocado."
 
-The output should look something like this:
+It will prompt you for a password; this is your Avocado password. Once it connects, open up the File Explorer (the topmost icon, that looks like two pieces of paper, in the leftmost sidebar of the window). Then, click "Open Folder." In the prompt that opens up, enter "~/Pathfinder". It should look something like this:
 
-![ubuntu output](assets/setup-ubuntu-versions.png)
+![open folder](assets/setup-open-folder.png)
 
-If that all looks good, you can proceed. If not, reach out on Slack and someone 
-will be happy to assist.
+Click "OK." It will then open up the project in your editor!
 
-Now you have Docker and Python installed, so you're finally ready to 
-build the Pathfinder Docker image! We host the official CMR Docker images in 
-the Docker Hub, which is a global registry where you can download images 
-without having to build them locally, which saves a lot of time and is one of 
-the best features of Docker. However, since this is a training project, we want 
-you to gain some exposure to building Docker images on your own. 
+This next step is crucial: in the bottom right of the screen, it will tell you that the workspace has "extension recommendations" and ask you if you want to install them. Click "Install All" to automatically set up the editor with all the extensions used in the CS development environment. There may also be some other popups in that same area asking you about things such as automatic project configuration (you can click yes); answer them using your best judgement, or ask for help if you are unsure. 
 
-Open a Terminal window and `cd` ("change directory") into the Pathfinder folder.
-If you followed the instructions and placed it on your Desktop, the command will
-be `cd ~/Desktop/Pathfinder`. If you run the command `ls`, it will list all the
-files in that folder. You'll notice that there's a folder called "docker"; as 
-you may have guessed, that's where we've placed the tools you'll need to build 
-the image.
+Now, you have a perfectly functional CS development environment set up with your Pathfinder project workspace! One feature that you'll find really useful is that you can open up **Avocado terminal sessions** within this VS Code window without having to open your operating system's terminal and log in every single time (which can get annoying when you want to run and manage multiple sessions at once, as we often do on Rover). To open a terminal, you can click "Terminal -> New Terminal" in the menu bar (located at the top of the window on Windows and Linux, or at the top of the screen in macOS). You can do this as many times as you want, and terminals will open in separate tabs within the editor.
 
-`cd` into the docker directory, and run `ls` again. You should see something 
-like this:
+## Conclusion
 
-![docker ls output](assets/setup-ubuntu-docker-dir.png)
-
-The relevant file here is `build.sh`. The other files are all used by Docker to 
-build the image. If you're curious, you're welcome to explore these files; they
-have been copiously commented to aid your understanding. For the purposes of 
-this guide, though, we just want to build the image. So, run the following 
-command in the Terminal:
-
-```shell
-./build.sh
-```
-
-You'll see something like the following output:
-
-![docker build output](assets/setup-ubuntu-docker-build.png)
-
-This process can take several minutes; be patient! If it fails, reach out to 
-someone on Slack and we'll be happy to help you.
-
-Once it's done, you'll have a fresh, steamy Pathfinder Docker image. 
-
-You might be wondering, what do we do with the image now that we've built it? 
-Well, in order to use it, we need to spin up a *container* on top of it to let 
-us interact with it. This container will also mount your Pathfinder directory 
-inside the image, so that you can share your project files with the image. Neat,
-right?
-
-> Don't worry too much if the concept of Docker containers, volumes, and images 
-> is confusing right now. There are a lot of resources online, especially the 
-> official Docker documentation, if you're still curious. However, for the 
-> purposes of this tutorial, you can continue following along without this 
-> background knowledge.
-
-We've included a script inside the Pathfinder project to spin up this container 
-for you. In the same Terminal you were using earlier to build the Docker image,
-run the following two commands:
-
-```shell
-cd ../scripts
-python3 pathfinder.py
-```
-
-You should see something like the following output:
-
-![pathfinder.py output](assets/setup-ubuntu-pathfinderpy.png)
-
-Behold! See how the output line starts with "cmr@..."?  It's running a Terminal 
-*inside* your Pathfinder Docker image! 
-
-As a sanity check, run the following command in this terminal:
-
-```shell
-xeyes
-```
-
-You should see a pair of eyes pop up on your screen.
-
-![eyes](assets/setup-ubuntu-eyes.png)
-
-You can close the eyes (because they do get creepy after a while) by doing 
-`Ctrl+C` in the terminal. You can also exit your Docker container's terminal 
-by running `Ctrl+D`. It will spit out an error message... just ignore it.
-
-If all that went well, awesome! You're ready to move on. If not, reach out to 
-someone on Slack and we'll be happy to assist.
-
-## macOS
-
-First off, you need to make sure you have Python installed on your computer. We 
-use Python 3. macOS allegedly comes with Python 2 *and* Python 3 installed, but 
-just to be sure, open up a Terminal window and run:
-
-```sh
-python3 --version
-```
-
-It should successfully print something like "Python 3.x.x." If it doesn't, you 
-will need to install Python 3 on your Mac before proceeding. 
-[Follow this guide](https://docs.python-guide.org/starting/install3/osx/) to 
-do so.
-
-Let's also install the Docker SDK for Python, which we're going to use later.
-
-```shell
-pip3 install docker
-```
-
-Now that you have a proper Python setup, you can go ahead and 
-install Docker. [Follow these official instructions](https://docs.docker.com/desktop/mac/install/)
-to get Docker Desktop for macOS installed. Upon completion, verify that it's 
-installed by opening a Terminal and running:
-
-```sh
-docker --version
-```
-
-If it prints out a nice version string, you're to go! If not, try restarting 
-your computer to get all the configuration files refreshed, and then try that 
-again. Here's an example output:
-
-![Python and Docker example versions](assets/setup-macOS-versions.png)
-
-We need to download and install one more thing: XQuartz. XQuartz lets us see 
-GUI's that are running inside a Linux container, like the Docker image you're 
-going to be running. Go ahead and download it from [this website](https://www.xquartz.org/).
-Once it's installed, open it up and you'll see something like this:
-
-![xterm](assets/setup-macOS-xterm.png)
-
-That is the standard terminal emulator for the X Window System. That's what the 
-GUI's we're gonna use later run on! The most important thing about the X Window 
-System is that we can run it over a network, even a local network between your 
-Docker container and your own machine. To enable this functionality, open up 
-the XQuartz Preferences (from the top bar), click the "Security" tab, and check 
-the option "Allow connections from network clients." 
-
-![XQuartz preferences](assets/setup-macOS-x11-pref.png)
-
-Quit and reopen XQuartz, and type the following into xterm:
-
-```shell
-xhost + 127.0.0.1
-```
-
-This will add any X Window Server to communicate within your computer. You 
-should see the following output:
-
-![XTerm command](assets/setup-macOS-access-control.png).
-
-Now you have Docker, Python, and XQuartz installed, so you're finally ready to 
-build the Pathfinder Docker image! We host the official CMR Docker images in 
-the Docker Hub, which is a global registry where you can download images 
-without having to build them locally, which saves a lot of time and is one of 
-the best features of Docker. However, since this is a training project, we want 
-you to gain some exposure to building Docker images on your own. 
-
-Open a Terminal window and `cd` ("change directory") into the Pathfinder folder.
-If you followed the instructions and placed it on your Desktop, the command will
-be `cd ~/Desktop/Pathfinder`. If you run the command `ls`, it will list all the
-files in that folder. You'll notice that there's a folder called "docker"; as 
-you may have guessed, that's where we've placed the tools you'll need to build 
-the image.
-
-`cd` into the docker directory, and run `ls` again. You should see something 
-like this:
-
-![docker ls output](assets/setup-macOS-docker-dir.png)
-
-The relevant file here is `build.sh`. The other files are all used by Docker to 
-build the image. If you're curious, you're welcome to explore these files; they
-have been copiously commented to aid your understanding. For the purposes of 
-this guide, though, we just want to build the image. So, run the following 
-command in the Terminal:
-
-```shell
-./build.sh
-```
-
-You'll see something like the following output:
-
-![docker build output](assets/setup-macOS-docker-build.png)
-
-This process can take several minutes; be patient! If it fails, reach out to 
-someone on Slack and we'll be happy to help you.
-
-Once it's done, you'll have a fresh, steamy Pathfinder Docker image. 
-
-You might be wondering, what do we do with the image now that we've built it? 
-Well, in order to use it, we need to spin up a *container* on top of it to let 
-us interact with it. This container will also mount your Pathfinder directory 
-inside the image, so that you can share your project files with the image. Neat,
-right?
-
-> Don't worry too much if the concept of Docker containers, volumes, and images 
-> is confusing right now. There are a lot of resources online, especially the 
-> official Docker documentation, if you're still curious. However, for the 
-> purposes of this tutorial, you can continue following along without this 
-> background knowledge.
-
-We've included a script inside the Pathfinder project to spin up this container 
-for you. In the same Terminal you were using earlier to build the Docker image,
-run the following two commands:
-
-```shell
-cd ../scripts
-python3 pathfinder.py
-```
-
-You should see something like the following output:
-
-![pathfinder.py output](assets/setup-macOS-pathfinderpy.png)
-
-Behold! See how the output line starts with "cmr@..."?  It's running a Terminal 
-*inside* your Pathfinder Docker image! 
-
-As a sanity check, run the following command in this terminal:
-
-```shell
-xeyes
-```
-
-You should see a pair of eyes pop up on your screen.
-
-![eyes](assets/setup-macOS-eyes.png)
-
-You can close the eyes (because they do get creepy after a while) by doing 
-`Ctrl+C` in the terminal. You can also exit your Docker container's terminal 
-by running `Ctrl+D`. It will spit out an error message... just ignore it.
-
-If all that went well, awesome! You're ready to move on. If not, reach out to 
-someone on Slack and we'll be happy to assist.
-
-## Windows
-
-To start off, we need to install Windows Subsystem for Linux (WSL) 2. You must 
-be running Windows 10, build 18362 or higher. If you aren't, you need to update, 
-or consider using an Ubuntu virtual machine and following the Linux setup instructions 
-above.
-
-Start off by opening up a PowerShell window; **make sure you run as an administrator**. 
-In this window, run the following command:
-
-```sh
-dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
-```
-
-Then, run the following command to enable the Virtual Machine Platform feature:
-
-```sh
-dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
-```
-
-You must restart your computer after this step to finish WSL 2 setup.
-
-Now that WSL 2 is set up, you can install Docker Desktop for Windows. Go to
-https://hub.docker.com/editions/community/docker-ce-desktop-windows and click 
-"Get Docker Desktop." Then, follow the on-screen instructions from the installer.
-It will take several minutes. Once it's done, it'll have you log out and log 
-back in, and you'll be good to go!
-
-Next, we need to install Python 3 (if it's not installed already). Open up a 
-PowerShell window and run the following command:
-
-```shell
-python
-```
-
-If Python is already installed, it will just open up a Python shell. You can 
-exit by typing `Ctrl+Z` and Enter. Otherwise, it will open up a Microsoft Store 
-link to download Python. Go ahead and install it, and then try running the above 
-command again.
-
-Now, we need to set up X11 forwarding, so that we can see the GUI's within our 
-Docker container. To do that, download the latest version of [VcXSrv](https://github.com/ArcticaProject/vcxsrv/releases)
-and install it on your machine. Once it's installed, go to the Start menu and
-search for "XLaunch." Step through the resultant dialogs and keep the default 
-settings **except for** this page, where you must check "Disable access control:"
-
-![Disable access control](assets/setup-win-vcxsrv.png)
-
-It will then launch an X server! You can check if it's running by looking for the
-X icon in the system tray. 
-
-Now, you have Docker, Python, and an X server running, so you're finally ready to 
-build the Pathfinder Docker image! We host the official CMR Docker images in 
-the Docker Hub, which is a global registry where you can download images 
-without having to build them locally, which saves a lot of time and is one of 
-the best features of Docker. However, since this is a training project, we want 
-you to gain some exposure to building Docker images on your own. 
-
-Open a PowerShell window and `cd` ("change directory") into the Pathfinder folder.
-If you followed the instructions and placed it on your Desktop, the command will
-be `cd ~/Desktop/Pathfinder`. If you run the command `ls`, it will list all the
-files in that folder. You'll notice that there's a folder called "docker"; as 
-you may have guessed, that's where we've placed the tools you'll need to build 
-the image.
-
-`cd` into the docker directory, and run `ls` again. You should see something 
-like this:
-
-![docker ls output](assets/setup-macOS-docker-dir.png)
-
-The relevant file here is `build.sh`. The other files are all used by Docker to 
-build the image. If you're curious, you're welcome to explore these files; they
-have been copiously commented to aid your understanding. For the purposes of 
-this guide, though, we just want to build the image. So, run the following 
-command in the Terminal:
-
-```shell
-./build.sh
-```
-
-You'll see something like the following output:
-
-![docker build output](assets/setup-macOS-docker-build.png)
-
-This process can take several minutes; be patient! If it fails, reach out to 
-someone on Slack and we'll be happy to help you.
-
-Once it's done, you'll have a fresh, steamy Pathfinder Docker image. 
-
-You might be wondering, what do we do with the image now that we've built it? 
-Well, in order to use it, we need to spin up a *container* on top of it to let 
-us interact with it. This container will also mount your Pathfinder directory 
-inside the image, so that you can share your project files with the image. Neat,
-right?
-
-> Don't worry too much if the concept of Docker containers, volumes, and images 
-> is confusing right now. There are a lot of resources online, especially the 
-> official Docker documentation, if you're still curious. However, for the 
-> purposes of this tutorial, you can continue following along without this 
-> background knowledge.
-
-We've included a script inside the Pathfinder project to spin up this container 
-for you. In the same Terminal you were using earlier to build the Docker image,
-run the following two commands:
-
-```shell
-cd ../scripts
-python3 pathfinder.py
-```
-
-You should see something like the following output:
-
-![pathfinder.py output](assets/setup-macOS-pathfinderpy.png)
-
-Behold! See how the output line starts with "cmr@..."?  It's running a Terminal 
-*inside* your Pathfinder Docker image! 
-
-As a sanity check, run the following command in this terminal:
-
-```shell
-xeyes
-```
-
-You should see a pair of eyes pop up on your screen.
-
-![eyes](assets/setup-macOS-eyes.png)
-
-You can close the eyes (because they do get creepy after a while) by doing 
-`Ctrl+C` in the terminal. You can also exit your Docker container's terminal 
-by running `Ctrl+D`. It will spit out an error message... just ignore it.
-
-If all that went well, awesome! You're ready to move on. If not, reach out to 
-someone on Slack and we'll be happy to assist.
+At this point, you have set up connection to the Avocado workspace with graphical program support, set up your GitHub account to accept changes from this workspace, cloned a copy of the Pathfinder project to put your own code into, and set up a remote VS Code developer environment to make your changes inside. Move onto the next module to start diving into some ROS fundamentals!
