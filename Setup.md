@@ -87,6 +87,17 @@ git clone git@github.com/CornellMarsRover/Pathfinder.git
 
 Once that's done, if you type the command `ls`, you will see that a folder called "Pathfinder" has been created in your Avocado workspace, and if you change directories into it (`cd Pathfinder`) and run `ls` again, you will see all the files ready for you!
 
+One important step that we need to do now is to build the Docker image in which we will run the code. Docker is essentially a virtualization platform that lets you run a **container** that holds all the system requirements and tools that we need in order to run all of our robotics development tools. We use Docker extensively on the team to make sure that every single person running the rover's code, including the rover itself, has the exact same versions of all the required software. If you're curious to learn more, [this page](https://www.sitecore.com/knowledge-center/getting-started/docker-a-quick-overview) gives a nice summary. 
+
+Lucky for you, the project comes with a script that will build the Docker image for you!
+
+```
+cd docker
+bash build.sh
+```
+
+This may take a few minutes, but when it's done, you'll have everything you need to move on to the next step.
+
 ## Setting Up the Rover CS Development Environment
 
 In order to make a bunch of development tasks easier, the CS subteam has preconfigured a development environment that enables things like inline error and warning highlighting, documentation editing tools, and preconfigured automatic code formatting. You will use this development environment for the Pathfinder project, as well as afterwards when you work on the rover codebase itself. 
