@@ -595,7 +595,7 @@ We told ROS to initialize a node called "runner" for us, and then constructed a 
 Now, let's create our subscriber, that listens to the `/command` topic and passes the message onto our callback. Make sure you write this code before the `ros::spin()` line. 
 
 ```cpp
-command_sub_ = n.subscribe("command", 1000, commandCallback, this);
+command_sub_ = n.subscribe("command", 1000, &Runner::commandCallback, this);
 ```
 
 What we did here is called the `subscribe` function of our `NodeHandle`, which tells ROS to subscribe our runner node to a topic called `command`. The second argument here, `1000`, just caps the size of the buffer for this subscriber at 1,000, which means that if we get 1,000 messages that haven't been processed yet, we just throw away any additional messages until we process enough to get the total back under the limit. Don't worry about this too much, we usually just set it at 1,000 and leave it. The last two arguments are telling ROS where to find the callback function, which in this case is the `commandCallback` function of the `Runner` class.
